@@ -133,6 +133,11 @@ function parseSiteRule(
       value.temporaryBlockUntil === null ||
       value.temporaryBlockUntil === undefined
     ) ||
+    !(
+      typeof value.temporaryUnblockUntil === 'string' ||
+      value.temporaryUnblockUntil === null ||
+      value.temporaryUnblockUntil === undefined
+    ) ||
     !Array.isArray(value.scheduleIds) ||
     !value.scheduleIds.every((scheduleId) => typeof scheduleId === 'string') ||
     !Array.isArray(value.customSelectors) ||
@@ -149,6 +154,8 @@ function parseSiteRule(
     blockingMode: value.blockingMode,
     scheduleIds: parseScheduleIds(value.scheduleIds, index),
     temporaryBlockUntil: typeof value.temporaryBlockUntil === 'string' ? value.temporaryBlockUntil : null,
+    temporaryUnblockUntil:
+      typeof value.temporaryUnblockUntil === 'string' ? value.temporaryUnblockUntil : null,
     presetToggles: parsePresetToggles(value.presetToggles, index),
     customSelectors: [...new Set(value.customSelectors.map((selector) => selector.trim()).filter(Boolean))],
     createdAt: value.createdAt,
@@ -243,6 +250,7 @@ export function createSiteRule(domain: string): SiteRule {
     blockingMode: 'always',
     scheduleIds: [],
     temporaryBlockUntil: null,
+    temporaryUnblockUntil: null,
     presetToggles: createDefaultPresetToggles(domain),
     customSelectors: [],
     createdAt: timestamp,

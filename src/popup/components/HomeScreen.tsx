@@ -20,6 +20,7 @@ type HomeScreenProps = {
   onAddWebsite: (rawInput: string) => Promise<void>
   onEditSiteRule: (siteRuleId: string) => void
   onRemoveSiteRule: (siteRuleId: string) => void
+  onTemporaryUnblockSiteRule: (siteRuleId: string) => Promise<void>
 }
 
 export function HomeScreen({
@@ -32,6 +33,7 @@ export function HomeScreen({
   onAddWebsite,
   onEditSiteRule,
   onRemoveSiteRule,
+  onTemporaryUnblockSiteRule,
 }: HomeScreenProps) {
   const [websiteInput, setWebsiteInput] = useState('')
 
@@ -127,6 +129,7 @@ export function HomeScreen({
                 schedules={schedules}
                 onEdit={() => onEditSiteRule(siteRule.id)}
                 onRemove={() => onRemoveSiteRule(siteRule.id)}
+                onTemporaryUnblock={() => onTemporaryUnblockSiteRule(siteRule.id)}
               />
             ))}
           </div>

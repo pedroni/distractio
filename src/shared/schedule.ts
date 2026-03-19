@@ -1,6 +1,7 @@
 import type { NamedSchedule, ResolvedSiteRule, SiteRule, StrictSchedule, Weekday } from './types'
 
 type TemporaryRule = Pick<SiteRule, 'temporaryBlockUntil'>
+type TemporaryUnblockRule = Pick<SiteRule, 'temporaryUnblockUntil'>
 
 const JAVASCRIPT_DAY_TO_WEEKDAY: readonly Weekday[] = [
   'sun',
@@ -74,6 +75,10 @@ export function isSiteRuleBlockingNow(rule: ResolvedSiteRule, at = new Date()): 
     return isTemporaryBlockActive(rule, at)
   }
 
+  if (isTemporaryUnblockActive(rule, at)) {
+    return false
+  }
+
   return rule.schedules.some((schedule) => isScheduleActive(schedule, at))
 }
 
@@ -137,6 +142,20 @@ export function getTemporaryBlockRemainingMs(rule: TemporaryRule, at = new Date(
   return Math.max(0, endTimestamp - at.getTime())
 }
 
+export function getTemporaryUnblockRemainingMs(rule: TemporaryUnblockRule, at = new Date()): number | null {
+  if (typeof rule.temporaryUnblockUntil !== 'string') {
+    return null
+  }
+
+  const endTimestamp = new Date(rule.temporaryUnblockUntil).getTime()
+
+  if (Number.isNaN(endTimestamp)) {
+    return 0
+  }
+
+  return Math.max(0, endTimestamp - at.getTime())
+}
+
 export function getNextRuleTransition(rule: ResolvedSiteRule, at = new Date()): Date | null {
   if (rule.blockingMode === 'always') {
     return null
@@ -157,6 +176,12 @@ export function getNextRuleTransition(rule: ResolvedSiteRule, at = new Date()): 
   const nextTransitions = rule.schedules
     .map((schedule) => getNextScheduleTransition(schedule, at))
     .filter((transition): transition is Date => transition !== null)
+
+  const temporaryUnblockRemainingMs = getTemporaryUnblockRemainingMs(rule, at)
+
+  if (temporaryUnblockRemainingMs !== null && temporaryUnblockRemainingMs > 0) {
+    nextTransitions.push(new Date(at.getTime() + temporaryUnblockRemainingMs))
+  }
 
   if (nextTransitions.length === 0) {
     return null
@@ -181,12 +206,36 @@ export function clearExpiredTemporaryBlock(rule: SiteRule, at = new Date()): Sit
   }
 }
 
-export function clearExpiredTemporaryBlocks(siteRules: SiteRule[], at = new Date()): SiteRule[] {
-  return siteRules.map((rule) => clearExpiredTemporaryBlock(rule, at))
-}
-
 export function isTemporaryBlockActive(rule: TemporaryRule, at = new Date()): boolean {
   const remainingMs = getTemporaryBlockRemainingMs(rule, at)
+
+  return Boolean(remainingMs !== null && remainingMs > 0)
+}
+
+export function clearExpiredTemporaryUnblock(rule: SiteRule, at = new Date()): SiteRule {
+  if (rule.temporaryUnblockUntil === null) {
+    return rule
+  }
+
+  if (getTemporaryUnblockRemainingMs(rule, at) !== 0) {
+    return rule
+  }
+
+  return {
+    ...rule,
+    temporaryUnblockUntil: null,
+    updatedAt: at.toISOString(),
+  }
+}
+
+export function clearExpiredTemporaryOverrides(siteRules: SiteRule[], at = new Date()): SiteRule[] {
+  return siteRules.map((rule) =>
+    clearExpiredTemporaryUnblock(clearExpiredTemporaryBlock(rule, at), at),
+  )
+}
+
+export function isTemporaryUnblockActive(rule: TemporaryUnblockRule, at = new Date()): boolean {
+  const remainingMs = getTemporaryUnblockRemainingMs(rule, at)
 
   return Boolean(remainingMs !== null && remainingMs > 0)
 }

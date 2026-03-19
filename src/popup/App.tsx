@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { normalizeDomainInput } from '../shared/domains'
-import { clearExpiredTemporaryBlocks } from '../shared/schedule'
+import { clearExpiredTemporaryOverrides } from '../shared/schedule'
 import {
   createSiteRule,
   getExtensionData,
@@ -93,9 +93,12 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const hasTemporaryBlocks = siteRules.some((siteRule) => siteRule.temporaryBlockUntil !== null)
+    const hasTemporaryOverrides = siteRules.some(
+      (siteRule) =>
+        siteRule.temporaryBlockUntil !== null || siteRule.temporaryUnblockUntil !== null,
+    )
 
-    if (!hasTemporaryBlocks) {
+    if (!hasTemporaryOverrides) {
       return
     }
 
@@ -109,7 +112,7 @@ export default function App() {
   }, [siteRules])
 
   useEffect(() => {
-    const normalizedSiteRules = clearExpiredTemporaryBlocks(siteRules, currentTime)
+    const normalizedSiteRules = clearExpiredTemporaryOverrides(siteRules, currentTime)
 
     if (!siteRulesChanged(siteRules, normalizedSiteRules)) {
       return
@@ -158,6 +161,36 @@ export default function App() {
       setErrorMessage(null)
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
+    }
+  }
+
+  async function handleTemporaryUnblockSiteRule(siteRuleId: string): Promise<void> {
+    const siteRule = siteRules.find((candidate) => candidate.id === siteRuleId)
+
+    if (!siteRule || siteRule.blockingMode !== 'scheduled') {
+      return
+    }
+
+    const now = new Date()
+
+    try {
+      await persistExtensionData({
+        siteRules: siteRules.map((candidate) =>
+          candidate.id === siteRuleId
+            ? {
+                ...candidate,
+                temporaryBlockUntil: null,
+                temporaryUnblockUntil: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
+                updatedAt: now.toISOString(),
+              }
+            : candidate,
+        ),
+        schedules,
+      })
+      setErrorMessage(null)
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error))
+      throw error
     }
   }
 
@@ -287,6 +320,7 @@ export default function App() {
           onRemoveSiteRule={(siteRuleId) => {
             void handleRemoveSiteRule(siteRuleId)
           }}
+          onTemporaryUnblockSiteRule={handleTemporaryUnblockSiteRule}
         />
       )}
       <PopupSponsorSupport />

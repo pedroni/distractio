@@ -293,6 +293,7 @@ export function SiteSettingsPanel({
       ...rule,
       blockingMode,
       temporaryBlockUntil: null,
+      temporaryUnblockUntil: null,
     })
   }
 
@@ -307,6 +308,7 @@ export function SiteSettingsPanel({
       ...rule,
       blockingMode: 'temporary',
       temporaryBlockUntil: new Date(now.getTime() + temporaryDurationMs).toISOString(),
+      temporaryUnblockUntil: null,
     })
   }
 

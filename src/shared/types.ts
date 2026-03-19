@@ -49,6 +49,7 @@ export type SiteRule = {
   blockingMode: BlockingMode
   scheduleIds: string[]
   temporaryBlockUntil: string | null
+  temporaryUnblockUntil: string | null
   presetToggles: PresetToggles
   customSelectors: string[]
   createdAt: string

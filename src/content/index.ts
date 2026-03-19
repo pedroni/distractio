@@ -5,12 +5,13 @@ import {
   usesSectionHidingOnly,
 } from '../shared/presets'
 import {
-  clearExpiredTemporaryBlocks,
+  clearExpiredTemporaryOverrides,
   formatCountdownDuration,
   formatScheduleSummary,
   getActiveSchedules,
   getNextRuleTransition,
   getTemporaryBlockRemainingMs,
+  getTemporaryUnblockRemainingMs,
   isSiteRuleBlockingNow,
 } from '../shared/schedule'
 import {
@@ -22,12 +23,14 @@ import type { ExtensionData, ResolvedSiteRule, SiteRule } from '../shared/types'
 
 const HIDE_STYLE_ID = 'prohibeo-hide-style'
 const OVERLAY_ID = 'prohibeo-block-overlay'
+const UNBLOCK_TIMER_ID = 'prohibeo-unblock-timer'
 const SCROLL_LOCK_ID = 'prohibeo-scroll-lock'
 const CONTENT_SCRIPT_MARKER_ATTRIBUTE = 'data-prohibeo-content-script-loaded'
 const PAGE_STATE_ATTRIBUTE = 'data-prohibeo-page-state'
 const TRANSITION_REFRESH_BUFFER_MS = 250
 
 let scheduledRefreshId: number | null = null
+let timerIntervalId: number | null = null
 
 function getUniqueSelectors(rule: SiteRule): string[] {
   return [...new Set([...getEnabledPresetSelectors(rule), ...rule.customSelectors])]
@@ -87,6 +90,15 @@ function applyHideStyle(rule: ResolvedSiteRule | undefined): void {
 function removeBlockOverlay(): void {
   document.getElementById(OVERLAY_ID)?.remove()
   document.getElementById(SCROLL_LOCK_ID)?.remove()
+}
+
+function removeUnblockTimer(): void {
+  document.getElementById(UNBLOCK_TIMER_ID)?.remove()
+
+  if (timerIntervalId !== null) {
+    window.clearInterval(timerIntervalId)
+    timerIntervalId = null
+  }
 }
 
 function getOverlayMountTarget(): HTMLElement {
@@ -169,6 +181,7 @@ const SHADOW_CSS = `
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     color-scheme: light dark;
+    position: relative;
   }
   .card {
     width: min(480px, 100%);
@@ -299,9 +312,6 @@ function applyBlockOverlay(rule: ResolvedSiteRule, at = new Date()): void {
   status.className = 'status'
   status.textContent = statusText
 
-  const hint = document.createElement('p')
-  hint.textContent = 'Open the Prohibeo popup to change this rule.'
-
   const countdown = document.createElement('p')
   countdown.className = 'countdown'
   countdown.textContent =
@@ -309,14 +319,93 @@ function applyBlockOverlay(rule: ResolvedSiteRule, at = new Date()): void {
       ? `${formatCountdownDuration(temporaryBlockRemainingMs)} left`
       : ''
 
-  card.append(brand, heading, status, countdown, hint)
+  card.append(brand, heading, status, countdown)
   shell.append(card)
   shadow.append(shadowStyle, shell)
   mountTarget.append(overlay)
 }
 
+function applyUnblockTimer(rule: ResolvedSiteRule, at = new Date()): void {
+  const remainingMs = getTemporaryUnblockRemainingMs(rule, at)
+
+  if (remainingMs === null || remainingMs <= 0) {
+    removeUnblockTimer()
+    return
+  }
+
+  removeUnblockTimer()
+
+  const timer = document.createElement('div')
+  timer.id = UNBLOCK_TIMER_ID
+  timer.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
+  timer.style.setProperty('position', 'fixed', 'important')
+  timer.style.setProperty('bottom', '24px', 'important')
+  timer.style.setProperty('left', '50%', 'important')
+  timer.style.setProperty('transform', 'translateX(-50%)', 'important')
+  timer.style.setProperty('padding', '12px 16px', 'important')
+  timer.style.setProperty('border', '1px solid #000000', 'important')
+  timer.style.setProperty('background', '#ffffff', 'important')
+  timer.style.setProperty('color', '#000000', 'important')
+  timer.style.setProperty('font-family', 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif', 'important')
+  timer.style.setProperty('font-size', '14px', 'important')
+  timer.style.setProperty('font-weight', '700', 'important')
+  timer.style.setProperty('text-align', 'center', 'important')
+  timer.style.setProperty('z-index', '2147483646', 'important')
+  timer.style.setProperty('pointer-events', 'none', 'important')
+
+  if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    timer.style.setProperty('background', '#131313', 'important')
+    timer.style.setProperty('color', '#e6e6e6', 'important')
+    timer.style.setProperty('border-color', '#525252', 'important')
+  }
+
+  document.documentElement.append(timer)
+
+  timerIntervalId = window.setInterval(() => {
+    const timerDiv = document.getElementById(UNBLOCK_TIMER_ID)
+
+    if (!timerDiv) {
+      removeUnblockTimer()
+      return
+    }
+
+    const updatedRemainingMs = getTemporaryUnblockRemainingMs(rule, new Date())
+
+    if (updatedRemainingMs === null || updatedRemainingMs <= 0) {
+      removeUnblockTimer()
+      void refreshRules()
+      return
+    }
+
+    timerDiv.textContent = `Unblocked for ${formatCountdownDuration(updatedRemainingMs)}`
+  }, 1000)
+}
+
 function applyMatchingRule(siteRules: SiteRule[], schedules: ResolvedSiteRule['schedules'], at = new Date()): void {
   const matchingRule = findMatchingRule(siteRules, schedules, window.location.hostname)
+
+  const temporaryUnblockRemainingMs = matchingRule
+    ? getTemporaryUnblockRemainingMs(matchingRule, at)
+    : null
+
+  if (
+    matchingRule &&
+    matchingRule.blockingMode === 'scheduled' &&
+    temporaryUnblockRemainingMs !== null &&
+    temporaryUnblockRemainingMs > 0
+  ) {
+    removeBootGuard()
+    removeBlockOverlay()
+    applyHideStyle(undefined)
+    applyUnblockTimer(matchingRule, at)
+    scheduleRefreshAt(
+      new Date(Date.now() + temporaryUnblockRemainingMs + TRANSITION_REFRESH_BUFFER_MS)
+    )
+    return
+  }
+
+  removeUnblockTimer()
+
   const blockingNow = matchingRule ? isSiteRuleBlockingNow(matchingRule, at) : false
 
   if (matchingRule && blockingNow && !usesSectionHidingOnly(matchingRule.domain)) {
@@ -332,7 +421,7 @@ function applyMatchingRule(siteRules: SiteRule[], schedules: ResolvedSiteRule['s
 }
 
 async function syncExtensionData(extensionData: ExtensionData, at = new Date()): Promise<void> {
-  const normalizedSiteRules = clearExpiredTemporaryBlocks(extensionData.siteRules, at)
+  const normalizedSiteRules = clearExpiredTemporaryOverrides(extensionData.siteRules, at)
 
   if (siteRulesChanged(extensionData.siteRules, normalizedSiteRules)) {
     await saveExtensionData({
