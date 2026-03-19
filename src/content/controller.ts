@@ -13,26 +13,28 @@ import {
 } from '../shared/storage'
 import type { ExtensionData, NamedSchedule, ResolvedSiteRule, SiteRule } from '../shared/types'
 
-import { idle } from './state-machine/idleState'
-import { blocked } from './state-machine/blockedState'
-import { sectionHiding } from './state-machine/sectionHidingState'
-import { temporaryUnblock } from './state-machine/temporaryUnblockState'
-import type { ActivePageState, PageState, PageStateName } from './state-machine/types'
+import { blockedState } from './state-machine/blockedState'
+import { idleState } from './state-machine/idleState'
+import { sectionHidingState } from './state-machine/sectionHidingState'
+import { temporaryUnblockState } from './state-machine/temporaryUnblockState'
+import type { ActivePageState, PageState, PageStateContext, PageStateName } from './state-machine/types'
 
 const PAGE_STATE_ATTRIBUTE = 'data-prohibeo-page-state'
 const TRANSITION_REFRESH_BUFFER_MS = 250
 
 const STATES: Record<PageStateName, PageState> = {
-  idle,
-  blocked,
-  sectionHiding,
-  temporaryUnblock,
+  idle: idleState,
+  blocked: blockedState,
+  sectionHiding: sectionHidingState,
+  temporaryUnblock: temporaryUnblockState,
 }
 
 let activeState: ActivePageState | null = null
 let scheduledRefreshId: number | null = null
 
-function setPageState(state: 'booting' | 'blocked' | 'ready'): void {
+const context: PageStateContext = { refresh: () => refreshRules() }
+
+export function setPageState(state: 'booting' | 'blocked' | 'ready'): void {
   document.documentElement.setAttribute(PAGE_STATE_ATTRIBUTE, state)
 }
 
@@ -61,15 +63,11 @@ function scheduleRefreshAt(nextRefreshAt: Date | null): void {
 }
 
 function siteRulesChanged(left: SiteRule[], right: SiteRule[]): boolean {
-  return JSON.stringify(left) !== JSON.stringify(right)
-}
-
-function resolveRule(
-  siteRules: SiteRule[],
-  schedules: NamedSchedule[],
-  hostname: string,
-): ResolvedSiteRule | null {
-  return findMatchingRule(siteRules, schedules, hostname) ?? null
+  return left.some(
+    (rule, index) =>
+      rule.temporaryBlockUntil !== right[index].temporaryBlockUntil ||
+      rule.temporaryUnblockUntil !== right[index].temporaryUnblockUntil,
+  )
 }
 
 function determineState(rule: ResolvedSiteRule | null, at: Date): PageStateName {
@@ -103,7 +101,6 @@ function determineState(rule: ResolvedSiteRule | null, at: Date): PageStateName 
 function enterState(name: PageStateName, rule: ResolvedSiteRule | null, at: Date): void {
   activeState?.cleanup()
 
-  const context = { refresh: () => refreshRules() }
   activeState = STATES[name].enter(rule, context, at)
 
   setPageState(name === 'blocked' ? 'blocked' : 'ready')
@@ -117,7 +114,7 @@ function determineAndEnterState(
   schedules: NamedSchedule[],
   at: Date,
 ): void {
-  const rule = resolveRule(siteRules, schedules, window.location.hostname)
+  const rule = findMatchingRule(siteRules, schedules, window.location.hostname) ?? null
   const stateName = determineState(rule, at)
   enterState(stateName, rule, at)
 }
@@ -135,15 +132,19 @@ async function syncExtensionData(extensionData: ExtensionData, at = new Date()):
   determineAndEnterState(normalizedSiteRules, extensionData.schedules, at)
 }
 
+function resetToSafeState(): void {
+  activeState?.cleanup()
+  activeState = null
+  clearScheduledRefresh()
+  setPageState('ready')
+}
+
 async function refreshRules(): Promise<void> {
   try {
     await syncExtensionData(await getExtensionData(), new Date())
   } catch (error) {
     console.error('Prohibeo failed to load rules.', error)
-    activeState?.cleanup()
-    activeState = null
-    clearScheduledRefresh()
-    setPageState('ready')
+    resetToSafeState()
   }
 }
 
@@ -161,10 +162,7 @@ export function initController(): void {
   watchExtensionData((extensionData) => {
     void syncExtensionData(extensionData, new Date()).catch((error) => {
       console.error('Prohibeo failed to sync updated rules.', error)
-      activeState?.cleanup()
-      activeState = null
-      clearScheduledRefresh()
-      setPageState('ready')
+      resetToSafeState()
     })
   })
 

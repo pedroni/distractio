@@ -1,4 +1,4 @@
-import { initController } from './controller'
+import { initController, setPageState } from './controller'
 
 const CONTENT_SCRIPT_MARKER_ATTRIBUTE = 'data-prohibeo-content-script-loaded'
 
@@ -18,6 +18,6 @@ function markContentScriptLoaded(): boolean {
 }
 
 if (markContentScriptLoaded()) {
-  document.documentElement.setAttribute('data-prohibeo-page-state', 'booting')
+  setPageState('booting')
   initController()
 }

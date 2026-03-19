@@ -22,24 +22,20 @@ function ensureHideStyle(): HTMLStyleElement {
   return style
 }
 
-export const sectionHiding: PageState = {
+function cleanup(): void {
+  document.getElementById(HIDE_STYLE_ID)?.remove()
+}
+
+export const sectionHidingState: PageState = {
   enter(rule) {
     if (!rule || !hasSectionHiding(rule)) {
-      return {
-        cleanup() {
-          document.getElementById(HIDE_STYLE_ID)?.remove()
-        },
-      }
+      return { cleanup }
     }
 
     const selectors = getUniqueSelectors(rule)
 
     if (selectors.length === 0) {
-      return {
-        cleanup() {
-          document.getElementById(HIDE_STYLE_ID)?.remove()
-        },
-      }
+      return { cleanup }
     }
 
     const style = ensureHideStyle()
@@ -47,10 +43,6 @@ export const sectionHiding: PageState = {
       .map((selector) => `${selector} { display: none !important; }`)
       .join('\n')
 
-    return {
-      cleanup() {
-        document.getElementById(HIDE_STYLE_ID)?.remove()
-      },
-    }
+    return { cleanup }
   },
 }

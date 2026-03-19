@@ -93,6 +93,32 @@ function getBlockStatusText(rule: ResolvedSiteRule, at: Date): string {
   return 'This website is blocked.'
 }
 
+function setContent(
+  shadowRoot: ShadowRoot,
+  domain: string,
+  statusText: string,
+  temporaryBlockRemainingMs: number | null,
+): void {
+  const heading = shadowRoot.querySelector('h1')
+  const status = shadowRoot.querySelector('.status')
+  const countdown = shadowRoot.querySelector('.countdown')
+
+  if (heading) {
+    heading.textContent = `${domain} is blocked`
+  }
+
+  if (status) {
+    status.textContent = statusText
+  }
+
+  if (countdown) {
+    countdown.textContent =
+      temporaryBlockRemainingMs !== null && temporaryBlockRemainingMs > 0
+        ? `${formatCountdownDuration(temporaryBlockRemainingMs)} left`
+        : ''
+  }
+}
+
 function applyOverlayHostStyle(overlay: HTMLElement): void {
   overlay.style.setProperty('all', 'initial', 'important')
   overlay.style.setProperty('position', 'fixed', 'important')
@@ -104,7 +130,7 @@ function applyOverlayHostStyle(overlay: HTMLElement): void {
   overlay.style.setProperty('pointer-events', 'auto', 'important')
 }
 
-export const blocked: PageState = {
+export const blockedState: PageState = {
   enter(rule, _context, at = new Date()) {
     const statusText = rule ? getBlockStatusText(rule, at) : 'This website is blocked.'
     const temporaryBlockRemainingMs =
@@ -120,25 +146,7 @@ export const blocked: PageState = {
       }
 
       applyOverlayHostStyle(existing)
-
-      const heading = existing.shadowRoot.querySelector('h1')
-      const status = existing.shadowRoot.querySelector('.status')
-      const countdown = existing.shadowRoot.querySelector('.countdown')
-
-      if (heading) {
-        heading.textContent = `${domain} is blocked`
-      }
-
-      if (status) {
-        status.textContent = statusText
-      }
-
-      if (countdown) {
-        countdown.textContent =
-          temporaryBlockRemainingMs !== null && temporaryBlockRemainingMs > 0
-            ? `${formatCountdownDuration(temporaryBlockRemainingMs)} left`
-            : ''
-      }
+      setContent(existing.shadowRoot, domain, statusText, temporaryBlockRemainingMs)
     } else {
       const scrollLock = document.createElement('style')
       scrollLock.id = SCROLL_LOCK_ID
@@ -165,22 +173,17 @@ export const blocked: PageState = {
       brand.textContent = 'prohibeo'
 
       const heading = document.createElement('h1')
-      heading.textContent = `${domain} is blocked`
 
       const status = document.createElement('p')
       status.className = 'status'
-      status.textContent = statusText
 
       const countdown = document.createElement('p')
       countdown.className = 'countdown'
-      countdown.textContent =
-        temporaryBlockRemainingMs !== null && temporaryBlockRemainingMs > 0
-          ? `${formatCountdownDuration(temporaryBlockRemainingMs)} left`
-          : ''
 
       card.append(brand, heading, status, countdown)
       shell.append(card)
       shadow.append(shadowStyle, shell)
+      setContent(shadow, domain, statusText, temporaryBlockRemainingMs)
       mountTarget.append(overlayEl)
     }
 

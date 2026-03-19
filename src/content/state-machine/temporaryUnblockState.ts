@@ -7,39 +7,78 @@ import type { PageState, PageStateContext } from './types'
 
 const UNBLOCK_TIMER_ID = 'prohibeo-unblock-timer'
 
-function createTimerElement(remainingMs: number): void {
-  const timer = document.createElement('div')
-  timer.id = UNBLOCK_TIMER_ID
-  timer.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
-  timer.style.setProperty('position', 'fixed', 'important')
-  timer.style.setProperty('bottom', '24px', 'important')
-  timer.style.setProperty('left', '50%', 'important')
-  timer.style.setProperty('transform', 'translateX(-50%)', 'important')
-  timer.style.setProperty('padding', '12px 16px', 'important')
-  timer.style.setProperty('border', '1px solid #000000', 'important')
-  timer.style.setProperty('background', '#ffffff', 'important')
-  timer.style.setProperty('color', '#000000', 'important')
-  timer.style.setProperty('font-family', 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif', 'important')
-  timer.style.setProperty('font-size', '14px', 'important')
-  timer.style.setProperty('font-weight', '700', 'important')
-  timer.style.setProperty('text-align', 'center', 'important')
-  timer.style.setProperty('z-index', '2147483646', 'important')
-  timer.style.setProperty('pointer-events', 'none', 'important')
-
-  if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    timer.style.setProperty('background', '#131313', 'important')
-    timer.style.setProperty('color', '#e6e6e6', 'important')
-    timer.style.setProperty('border-color', '#525252', 'important')
+const TIMER_CSS = `
+  :host {
+    display: block;
   }
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  .timer {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 16px;
+    border: 1px solid #000000;
+    background: #ffffff;
+    color: #000000;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    z-index: 2147483646;
+    pointer-events: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .timer { background: #131313; color: #e6e6e6; border-color: #525252; }
+  }
+`
 
-  document.documentElement.append(timer)
+function applyTimerHostStyle(el: HTMLElement): void {
+  el.style.setProperty('all', 'initial', 'important')
+  el.style.setProperty('position', 'fixed', 'important')
+  el.style.setProperty('bottom', '0', 'important')
+  el.style.setProperty('left', '0', 'important')
+  el.style.setProperty('width', '100%', 'important')
+  el.style.setProperty('z-index', '2147483646', 'important')
+  el.style.setProperty('display', 'block', 'important')
+  el.style.setProperty('pointer-events', 'none', 'important')
+}
+
+function createTimerElement(remainingMs: number): void {
+  const host = document.createElement('div')
+  host.id = UNBLOCK_TIMER_ID
+  applyTimerHostStyle(host)
+
+  const shadow = host.attachShadow({ mode: 'open' })
+
+  const style = document.createElement('style')
+  style.textContent = TIMER_CSS
+
+  const timer = document.createElement('div')
+  timer.className = 'timer'
+  timer.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
+
+  shadow.append(style, timer)
+  document.documentElement.append(host)
+}
+
+function updateTimerText(remainingMs: number): void {
+  const host = document.getElementById(UNBLOCK_TIMER_ID)
+  if (!host?.shadowRoot) return
+
+  const timer = host.shadowRoot.querySelector('.timer')
+  if (timer) {
+    timer.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
+  }
 }
 
 function startTickInterval(rule: ResolvedSiteRule, context: PageStateContext): number {
   return window.setInterval(() => {
-    const timerDiv = document.getElementById(UNBLOCK_TIMER_ID)
+    const host = document.getElementById(UNBLOCK_TIMER_ID)
 
-    if (!timerDiv) {
+    if (!host) {
       void context.refresh()
       return
     }
@@ -51,11 +90,11 @@ function startTickInterval(rule: ResolvedSiteRule, context: PageStateContext): n
       return
     }
 
-    timerDiv.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
+    updateTimerText(remainingMs)
   }, 1000)
 }
 
-export const temporaryUnblock: PageState = {
+export const temporaryUnblockState: PageState = {
   enter(rule, context, at = new Date()) {
     const remainingMs = rule ? getTemporaryUnblockRemainingMs(rule, at) : null
 
