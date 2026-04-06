@@ -38,22 +38,25 @@ const SHADOW_CSS = `
     width: min(480px, 100%);
     border: 1px solid #000000;
     padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
   .brand {
-    margin: 0 0 12px;
+    margin: 0;
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
   h1 {
-    margin: 0 0 12px;
+    margin: 0 0;
     font-size: 32px;
     line-height: 1.1;
     font-weight: bold;
   }
   p {
-    margin: 0 0 12px;
+    margin: 0 0;
     font-size: 16px;
     line-height: 1.5;
   }

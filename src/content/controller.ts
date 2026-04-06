@@ -63,8 +63,14 @@ function scheduleRefreshAt(nextRefreshAt: Date | null): void {
 }
 
 function siteRulesChanged(left: SiteRule[], right: SiteRule[]): boolean {
+  if (left.length !== right.length) {
+    return true
+  }
+
   return left.some(
     (rule, index) =>
+      !right[index] ||
+      rule.id !== right[index].id ||
       rule.temporaryBlockUntil !== right[index].temporaryBlockUntil ||
       rule.temporaryUnblockUntil !== right[index].temporaryUnblockUntil,
   )

@@ -281,7 +281,7 @@ export async function saveExtensionData(extensionData: ExtensionData): Promise<v
   })
 }
 
-export async function getPopupQualifiedOpenCount(): Promise<number> {
+async function getPopupQualifiedOpenCount(): Promise<number> {
   ensureStorageAvailability()
 
   try {
@@ -303,30 +303,6 @@ export async function recordQualifiedPopupOpen(): Promise<number> {
   })
 
   return nextCount
-}
-
-export async function getSiteRules(): Promise<SiteRule[]> {
-  return (await getExtensionData()).siteRules
-}
-
-export async function saveSiteRules(siteRules: SiteRule[]): Promise<void> {
-  const extensionData = await getExtensionData()
-  await saveExtensionData({
-    ...extensionData,
-    siteRules,
-  })
-}
-
-export async function getSchedules(): Promise<NamedSchedule[]> {
-  return (await getExtensionData()).schedules
-}
-
-export async function saveSchedules(schedules: NamedSchedule[]): Promise<void> {
-  const extensionData = await getExtensionData()
-  await saveExtensionData({
-    ...extensionData,
-    schedules,
-  })
 }
 
 export function watchExtensionData(onDataChanged: (extensionData: ExtensionData) => void): () => void {
@@ -357,8 +333,3 @@ export function watchExtensionData(onDataChanged: (extensionData: ExtensionData)
   }
 }
 
-export function watchSiteRules(onRulesChanged: (siteRules: SiteRule[]) => void): () => void {
-  return watchExtensionData((extensionData) => {
-    onRulesChanged(extensionData.siteRules)
-  })
-}

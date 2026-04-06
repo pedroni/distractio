@@ -29,11 +29,11 @@ export const DEFAULT_SCHEDULE: StrictSchedule = {
   endHour: 17,
 }
 
-export function getWeekdayForDate(date: Date): Weekday {
+function getWeekdayForDate(date: Date): Weekday {
   return JAVASCRIPT_DAY_TO_WEEKDAY[date.getDay()]
 }
 
-export function getPreviousWeekday(weekday: Weekday): Weekday {
+function getPreviousWeekday(weekday: Weekday): Weekday {
   const index = JAVASCRIPT_DAY_TO_WEEKDAY.indexOf(weekday)
 
   return JAVASCRIPT_DAY_TO_WEEKDAY[(index + 6) % JAVASCRIPT_DAY_TO_WEEKDAY.length]
@@ -190,7 +190,7 @@ export function getNextRuleTransition(rule: ResolvedSiteRule, at = new Date()): 
   return new Date(Math.min(...nextTransitions.map((transition) => transition.getTime())))
 }
 
-export function clearExpiredTemporaryBlock(rule: SiteRule, at = new Date()): SiteRule {
+function clearExpiredTemporaryBlock(rule: SiteRule, at = new Date()): SiteRule {
   if (rule.temporaryBlockUntil === null) {
     return rule
   }
@@ -206,13 +206,13 @@ export function clearExpiredTemporaryBlock(rule: SiteRule, at = new Date()): Sit
   }
 }
 
-export function isTemporaryBlockActive(rule: TemporaryRule, at = new Date()): boolean {
+function isTemporaryBlockActive(rule: TemporaryRule, at = new Date()): boolean {
   const remainingMs = getTemporaryBlockRemainingMs(rule, at)
 
   return Boolean(remainingMs !== null && remainingMs > 0)
 }
 
-export function clearExpiredTemporaryUnblock(rule: SiteRule, at = new Date()): SiteRule {
+function clearExpiredTemporaryUnblock(rule: SiteRule, at = new Date()): SiteRule {
   if (rule.temporaryUnblockUntil === null) {
     return rule
   }
@@ -234,7 +234,7 @@ export function clearExpiredTemporaryOverrides(siteRules: SiteRule[], at = new D
   )
 }
 
-export function isTemporaryUnblockActive(rule: TemporaryUnblockRule, at = new Date()): boolean {
+function isTemporaryUnblockActive(rule: TemporaryUnblockRule, at = new Date()): boolean {
   const remainingMs = getTemporaryUnblockRemainingMs(rule, at)
 
   return Boolean(remainingMs !== null && remainingMs > 0)

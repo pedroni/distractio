@@ -87,9 +87,6 @@ export function getSiteIcon(domain: string): IconDefinition {
   return SITE_ICONS[canonicalizeKnownSiteDomain(domain)] ?? faGlobe
 }
 
-export function getSiteIconActiveClassName(domain: string): string {
-  return SITE_ICON_ACTIVE_CLASS_NAMES[canonicalizeKnownSiteDomain(domain)] ?? 'text-muted-foreground'
-}
 
 export function getSiteIconHoverClassName(domain: string): string {
   return SITE_ICON_HOVER_CLASS_NAMES[canonicalizeKnownSiteDomain(domain)] ?? 'group-hover:text-muted-foreground'

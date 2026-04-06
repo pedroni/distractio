@@ -36,7 +36,7 @@ export function normalizeDomainInput(input: string): string {
   return normalizedDomain
 }
 
-export function domainMatches(hostname: string, domain: string): boolean {
+function domainMatches(hostname: string, domain: string): boolean {
   const normalizedHostname = hostname.toLowerCase()
 
   return getKnownSiteDomains(domain).some((candidateDomain) => {

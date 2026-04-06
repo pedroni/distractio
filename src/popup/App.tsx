@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { normalizeDomainInput } from '../shared/domains'
 import { clearExpiredTemporaryOverrides } from '../shared/schedule'
@@ -39,7 +39,20 @@ function getErrorMessage(error: unknown): string {
 }
 
 function siteRulesChanged(left: SiteRule[], right: SiteRule[]): boolean {
-  return JSON.stringify(left) !== JSON.stringify(right)
+  if (left.length !== right.length) {
+    return true
+  }
+
+  return left.some((rule, index) => {
+    const nextRule = right[index]
+
+    return (
+      !nextRule ||
+      rule.id !== nextRule.id ||
+      rule.temporaryBlockUntil !== nextRule.temporaryBlockUntil ||
+      rule.temporaryUnblockUntil !== nextRule.temporaryUnblockUntil
+    )
+  })
 }
 
 export default function App() {
@@ -48,12 +61,27 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [currentTime, setCurrentTime] = useState(() => new Date())
+  const pendingExpiredOverrideDataRef = useRef<ExtensionData | null>(null)
 
-  const { siteRules, schedules } = extensionData
+  const schedules = extensionData.schedules
+  const siteRules = useMemo(() => {
+    const normalizedSiteRules = clearExpiredTemporaryOverrides(extensionData.siteRules, currentTime)
+
+    return siteRulesChanged(extensionData.siteRules, normalizedSiteRules)
+      ? sortSiteRules(normalizedSiteRules)
+      : extensionData.siteRules
+  }, [currentTime, extensionData.siteRules])
   const selectedSiteRule = useMemo(
     () => siteRules.find((siteRule) => siteRule.id === selectedSiteRuleId) ?? null,
     [selectedSiteRuleId, siteRules],
   )
+  const hasPendingExpiredOverrideSave = siteRulesChanged(extensionData.siteRules, siteRules)
+
+  useEffect(() => {
+    pendingExpiredOverrideDataRef.current = hasPendingExpiredOverrideSave
+      ? { siteRules, schedules }
+      : null
+  }, [hasPendingExpiredOverrideSave, schedules, siteRules])
 
   useEffect(() => {
     let cancelled = false
@@ -63,6 +91,7 @@ export default function App() {
       try {
         unsubscribe = watchExtensionData((nextExtensionData) => {
           if (!cancelled) {
+            pendingExpiredOverrideDataRef.current = null
             setExtensionData(normalizeExtensionData(nextExtensionData))
           }
         })
@@ -70,6 +99,7 @@ export default function App() {
         const storedExtensionData = await getExtensionData()
 
         if (!cancelled) {
+          pendingExpiredOverrideDataRef.current = null
           setExtensionData(normalizeExtensionData(storedExtensionData))
           setErrorMessage(null)
         }
@@ -111,20 +141,64 @@ export default function App() {
     }
   }, [siteRules])
 
-  useEffect(() => {
-    const normalizedSiteRules = clearExpiredTemporaryOverrides(siteRules, currentTime)
+  const flushPendingExpiredOverrides = useCallback(async (): Promise<void> => {
+    const pendingExtensionData = pendingExpiredOverrideDataRef.current
 
-    if (!siteRulesChanged(siteRules, normalizedSiteRules)) {
+    if (!pendingExtensionData) {
       return
     }
 
-    void persistExtensionData({ siteRules: normalizedSiteRules, schedules }).catch((error) => {
-      setErrorMessage(getErrorMessage(error))
-    })
-  }, [currentTime, schedules, siteRules])
+    pendingExpiredOverrideDataRef.current = null
+
+    try {
+      setExtensionData(pendingExtensionData)
+      await saveExtensionData(pendingExtensionData)
+    } catch (error) {
+      pendingExpiredOverrideDataRef.current = pendingExtensionData
+      throw error
+    }
+  }, [])
+
+  useEffect(() => {
+    function persistPendingExpiredOverrides(): void {
+      void flushPendingExpiredOverrides().catch((error) => {
+        setErrorMessage(getErrorMessage(error))
+      })
+    }
+
+    function handleVisibilityChange(): void {
+      if (document.visibilityState === 'hidden') {
+        persistPendingExpiredOverrides()
+      }
+    }
+
+    function handlePageHide(): void {
+      persistPendingExpiredOverrides()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('pagehide', handlePageHide)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('pagehide', handlePageHide)
+      persistPendingExpiredOverrides()
+    }
+  }, [flushPendingExpiredOverrides])
+
+  function handleViewChange(nextSiteRuleId: string | null): void {
+    if (selectedSiteRuleId !== nextSiteRuleId) {
+      void flushPendingExpiredOverrides().catch((error) => {
+        setErrorMessage(getErrorMessage(error))
+      })
+    }
+
+    setSelectedSiteRuleId(nextSiteRuleId)
+  }
 
   async function persistExtensionData(nextExtensionData: ExtensionData): Promise<void> {
     const normalized = normalizeExtensionData(nextExtensionData)
+    pendingExpiredOverrideDataRef.current = null
     setExtensionData(normalized)
     await saveExtensionData(normalized)
   }
@@ -136,7 +210,7 @@ export default function App() {
 
       if (existingSiteRule) {
         setErrorMessage(null)
-        setSelectedSiteRuleId(existingSiteRule.id)
+        handleViewChange(existingSiteRule.id)
         return
       }
 
@@ -145,7 +219,7 @@ export default function App() {
         siteRules: [...siteRules, nextSiteRule],
         schedules,
       })
-      setSelectedSiteRuleId(nextSiteRule.id)
+      handleViewChange(nextSiteRule.id)
       setErrorMessage(null)
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
@@ -272,7 +346,7 @@ export default function App() {
       })
 
       if (selectedSiteRuleId === siteRuleId) {
-        setSelectedSiteRuleId(null)
+        handleViewChange(null)
       }
 
       setErrorMessage(null)
@@ -290,7 +364,7 @@ export default function App() {
           schedules={schedules}
           siteRules={siteRules}
           errorMessage={errorMessage}
-          onClose={() => setSelectedSiteRuleId(null)}
+          onClose={() => handleViewChange(null)}
           onChange={(nextSiteRule) => {
             void handleUpdateSiteRule(nextSiteRule)
           }}
@@ -316,7 +390,7 @@ export default function App() {
           errorMessage={errorMessage}
           onClearError={() => setErrorMessage(null)}
           onAddWebsite={addWebsite}
-          onEditSiteRule={setSelectedSiteRuleId}
+          onEditSiteRule={handleViewChange}
           onRemoveSiteRule={(siteRuleId) => {
             void handleRemoveSiteRule(siteRuleId)
           }}
