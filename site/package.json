@@ -1,24 +1,24 @@
 {
-  "name": "prohibeo-site",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview"
-  },
-  "dependencies": {
-    "@astrojs/mdx": "^5.0.0",
-    "@astrojs/react": "^5.0.0",
-    "@astrojs/sitemap": "^3.7.1",
-    "@tailwindcss/vite": "^4.2.1",
-    "astro": "^6.0.4",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "tailwindcss": "^4.2.1",
-    "typescript": "^5.9.3"
-  },
-  "devDependencies": {
-    "@tailwindcss/typography": "^0.5.19"
-  }
+    "name": "prohibeo-site",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "astro dev",
+        "build": "astro build",
+        "preview": "astro preview"
+    },
+    "dependencies": {
+        "@astrojs/mdx": "^5.0.0",
+        "@astrojs/react": "^5.0.0",
+        "@astrojs/sitemap": "^3.7.1",
+        "@tailwindcss/vite": "^4.2.2",
+        "astro": "^6.1.7",
+        "react": "^19.2.4",
+        "react-dom": "^19.2.4",
+        "tailwindcss": "^4.2.1",
+        "typescript": "^5.9.3"
+    },
+    "devDependencies": {
+        "@tailwindcss/typography": "^0.5.19"
+    }
 }

@@ -43,6 +43,7 @@ function siteRulesChanged(left: SiteRule[], right: SiteRule[]): boolean {
     return true
   }
 
+  // The timer path only needs to know whether temporary override fields changed.
   return left.some((rule, index) => {
     const nextRule = right[index]
 
@@ -61,12 +62,14 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [currentTime, setCurrentTime] = useState(() => new Date())
+  // Keep a deferred write for expired temporary overrides so the popup does not save every second.
   const pendingExpiredOverrideDataRef = useRef<ExtensionData | null>(null)
 
   const schedules = extensionData.schedules
   const siteRules = useMemo(() => {
     const normalizedSiteRules = clearExpiredTemporaryOverrides(extensionData.siteRules, currentTime)
 
+    // Show expired overrides as cleared immediately, then persist that cleanup when leaving the view.
     return siteRulesChanged(extensionData.siteRules, normalizedSiteRules)
       ? sortSiteRules(normalizedSiteRules)
       : extensionData.siteRules
@@ -166,6 +169,7 @@ export default function App() {
       })
     }
 
+    // Flush deferred cleanup when the popup is being hidden or torn down.
     function handleVisibilityChange(): void {
       if (document.visibilityState === 'hidden') {
         persistPendingExpiredOverrides()

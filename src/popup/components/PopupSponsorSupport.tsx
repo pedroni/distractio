@@ -2,14 +2,13 @@ import { faCircleQuestion, faHeart, faXmark } from '@fortawesome/free-solid-svg-
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useState } from 'react'
 
-import { recordQualifiedPopupOpen } from '../../shared/storage'
+import { recordQualifiedPopupOpen, recordSponsorClick } from '../../shared/storage'
 
 import { Button } from '@ui/Button'
 
 const SPONSOR_URL = 'https://github.com/sponsors/pedroni?frequency=one-time'
 const ISSUE_URL = 'https://github.com/pedroni/prohibeo/issues/new/choose'
 const QUALIFIED_OPEN_DELAY_MS = 1000
-const SPONSOR_PROMPT_INTERVAL = 5
 
 type SponsorButtonProps = {
   label?: string
@@ -23,7 +22,18 @@ export function SponsorButton({
   size = 'xs',
 }: SponsorButtonProps) {
   return (
-    <Button href={SPONSOR_URL} size={size} variant={variant} target="_blank" rel="noreferrer">
+    <Button
+      href={SPONSOR_URL}
+      size={size}
+      variant={variant}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => {
+        void recordSponsorClick().catch((error: unknown) => {
+          console.error('Prohibeo could not update sponsor prompt timing.', error)
+        })
+      }}
+    >
       <FontAwesomeIcon icon={faHeart} className="text-rose-500" />
       {label}
     </Button>
@@ -52,8 +62,8 @@ export function PopupSponsorSupport() {
 
     const timeoutId = window.setTimeout(() => {
       void recordQualifiedPopupOpen()
-        .then((nextCount) => {
-          if (!cancelled && nextCount % SPONSOR_PROMPT_INTERVAL === 0) {
+        .then(({ shouldShowSponsorPrompt }) => {
+          if (!cancelled && shouldShowSponsorPrompt) {
             setIsVisible(true)
           }
         })

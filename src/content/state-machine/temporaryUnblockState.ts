@@ -6,6 +6,7 @@ import type { ResolvedSiteRule } from '../../shared/types'
 import type { PageState, PageStateContext } from './types'
 
 const UNBLOCK_TIMER_ID = 'prohibeo-unblock-timer'
+const TIMER_SHIFT_RESET_DELAY_MS = 1200
 
 const TIMER_CSS = `
   :host {
@@ -21,17 +22,21 @@ const TIMER_CSS = `
     transform: translateX(-50%);
     padding: 12px 16px;
     border: 1px solid #000000;
-    background: #ffffff;
+    background: transparent;
     color: #000000;
     font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 14px;
     font-weight: 700;
     text-align: center;
     z-index: 2147483646;
-    pointer-events: none;
+    pointer-events: auto;
+    transition: transform 140ms ease;
+  }
+  .timer[data-shifted='true'] {
+    transform: translate(-50%, calc(-100% - 12px));
   }
   @media (prefers-color-scheme: dark) {
-    .timer { background: #131313; color: #e6e6e6; border-color: #525252; }
+    .timer { color: #e6e6e6; border-color: #525252; }
   }
 `
 
@@ -59,6 +64,32 @@ function createTimerElement(remainingMs: number): void {
   const timer = document.createElement('div')
   timer.className = 'timer'
   timer.textContent = `Unblocked for ${formatCountdownDuration(remainingMs)}`
+
+  let shiftResetTimeoutId: number | null = null
+
+  const shiftTimerAway = () => {
+    if (shiftResetTimeoutId !== null) {
+      window.clearTimeout(shiftResetTimeoutId)
+      shiftResetTimeoutId = null
+    }
+
+    timer.dataset.shifted = 'true'
+  }
+
+  const resetTimerPosition = () => {
+    if (shiftResetTimeoutId !== null) {
+      window.clearTimeout(shiftResetTimeoutId)
+    }
+
+    shiftResetTimeoutId = window.setTimeout(() => {
+      delete timer.dataset.shifted
+      shiftResetTimeoutId = null
+    }, TIMER_SHIFT_RESET_DELAY_MS)
+  }
+
+  timer.addEventListener('pointerenter', shiftTimerAway)
+  timer.addEventListener('pointerleave', resetTimerPosition)
+  timer.addEventListener('pointercancel', resetTimerPosition)
 
   shadow.append(style, timer)
   document.documentElement.append(host)
